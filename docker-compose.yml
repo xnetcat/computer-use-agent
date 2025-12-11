@@ -38,7 +38,12 @@ services:
 
   # React Frontend
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        # Use localhost so the browser can reach the backend from the host
+        VITE_API_URL: http://localhost:8000
+        VITE_WS_URL: ws://localhost:8000
     ports:
       - "3000:80"
     env_file:
