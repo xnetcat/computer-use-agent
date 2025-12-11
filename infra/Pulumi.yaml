@@ -1,0 +1,6 @@
+name: computer-use-infra
+runtime: nodejs
+description: AWS infrastructure for Computer Use Agent backend
+
+config:
+  aws:region: us-east-1

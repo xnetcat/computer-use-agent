@@ -1,0 +1,15 @@
+{
+  "name": "computer-use-infra",
+  "main": "index.ts",
+  "devDependencies": {
+    "@types/node": "^20"
+  },
+  "dependencies": {
+    "@pulumi/aws": "^6.0.0",
+    "@pulumi/awsx": "^2.0.0",
+    "@pulumi/docker": "^4.0.0",
+    "@pulumi/docker-build": "^0.0.15",
+    "@pulumi/pulumi": "^3.0.0",
+    "typescript": "^5.9.3"
+  }
+}

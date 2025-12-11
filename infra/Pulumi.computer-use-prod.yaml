@@ -1,0 +1,11 @@
+config:
+  computer-use-infra:instanceType: c6i.large
+  computer-use-infra:warmPoolMinSize: "2"
+  computer-use-infra:warmPoolMaxSize: "5"
+  computer-use-infra:maxAgentContainers: "10"
+  computer-use-infra:anthropicApiKey:
+    secure: AAABACsqdE18n8uM/R/xaPU/NAxJTDm9Mexn7xrFnLDf3eChjLPBCRhnLS1nO0SGC8zZ+vOVVVhDuVEsb+6lqBtRykCqRb9wEKSpiezr562kB92YprO/MuWrkGlVXwjKCPYOQjlH382tI/sryFzypnIZgbUZXYM/HqF7IXAUfiLVeEtvTb+CibpYzDw=
+  computer-use-infra:jwtSecret:
+    secure: AAABADmcmnah7PQac7bgjh6UMpVHiTb6R/dIx+VDvDwrvrlT/uPAvGG1
+  computer-use-infra:dbPassword:
+    secure: AAABAFhAa/edhCnWouak1a8C8fEz9v9yLUTlhK2VNKv/lV4vKH753/tTb3X5DCYKs47SbIWbo+k=
