@@ -177,6 +177,12 @@ run_backend() {
   log_info "Starting backend in development mode..."
   
   cd "$PROJECT_DIR/backend"
+
+  # Default DATABASE_URL if not provided (aligns with compose DB host port 55432)
+  if [ -z "${DATABASE_URL:-}" ]; then
+    export DATABASE_URL="postgresql://postgres:postgres@localhost:55432/sessions"
+    log_info "DATABASE_URL not set; defaulting to ${DATABASE_URL}"
+  fi
   
   # Create venv if needed
   if [ ! -d "venv" ]; then
@@ -241,6 +247,12 @@ run_all() {
     $COMPOSE_CMD up --build -d
   else
     $COMPOSE_CMD up -d
+  fi
+
+  # Ensure database schema exists (inside backend container)
+  log_info "Running prisma db push in backend container..."
+  if ! $COMPOSE_CMD exec -T backend python -m prisma db push --accept-data-loss; then
+    log_warn "Prisma db push failed; check backend container logs"
   fi
   
   log_success "Services started!"

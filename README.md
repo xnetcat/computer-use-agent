@@ -1,276 +1,57 @@
-# Computer Use Agent Session Management
+# Computer Use Agent
 
-A scalable backend for Claude Computer Use agent sessions with user accounts, real-time streaming, VNC access, and database persistence.
+Full stack computer-use agent: VNC-based agent container (Claude computer-use tools), FastAPI backend for sessions/containers/messages, React frontend for chat + desktop view, Pulumi infra for AWS.
 
-## Features
+## Components
 
-- 🔐 **User Authentication** - JWT-based auth with registration and login
-- 📝 **Session Management** - Create, list, and delete agent sessions
-- 🖥️ **VNC Access** - View agent desktop via noVNC in browser
-- 💬 **Real-time Streaming** - SSE for live agent progress updates
-- 🗄️ **Database Persistence** - PostgreSQL storage for sessions and messages
-- 🐳 **Docker-based** - Containerized for easy deployment
+- `agent/` – FastAPI agent API + Anthropic computer-use tools, VNC/noVNC.
+- `backend/` – FastAPI, Prisma/Postgres, session + container orchestration (Docker locally, ECS EC2 in prod).
+- `frontend/` – React/Vite UI (chat, SSE/WS stream, VNC iframe).
+- `infra/` – Pulumi (ECR, ECS, ALB, RDS, S3, VPC).
+- `scripts/` – `dev.sh` for local up, `deploy.sh` for Pulumi stacks.
 
-## Architecture
-
-```
-┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│  React Frontend │────▶│  FastAPI Backend│────▶│ Agent Container │
-│    (Port 3000)  │     │   (Port 8000)   │     │ VNC + Tools     │
-│                 │     │                 │     │                 │
-│ Direct access:  │     │ All API calls:  │     │ Ports:          │
-│ - VNC only      │     │ - Health checks │     │ - 5900 (VNC)     │
-│                 │     │ - Messages      │     │ - 6080 (noVNC)   │
-│                 │     │ - Streaming     │     │ - 8080 (API)     │
-│                 │     │                 │     │   (backend only)│
-└─────────────────┘     └────────┬────────┘     └─────────────────┘
-                                 │
-                        ┌────────▼────────┐
-                        │   PostgreSQL    │
-                        │   (Port 5432)   │
-                        └─────────────────┘
-```
-
-### Security Model
-
-- **Frontend → Backend**: All API communication (auth, sessions, messages, health checks)
-- **Frontend → Agent**: Direct connection **only** for VNC/noVNC (ports 5900/6080)
-- **Backend → Agent**: Direct communication for agent API (port 8080) - not exposed to frontend
-- **Agent API (port 8080)**: Internal use only, no CORS, not accessible from browser
-
-## Quick Start
-
-### Prerequisites
-
-- Docker & Docker Compose
-- Node.js 20+ (for frontend development)
-- Python 3.11+ (for backend development)
-- Anthropic API key
-
-### Setup
-
-1. **Clone and enter the directory:**
-
-   ```bash
-   cd computer-use-demo-backend
-   ```
-
-2. **Create environment file:**
-
-   ```bash
-   cp .env.example .env
-   # Edit .env and add your ANTHROPIC_API_KEY
-   ```
-
-3. **Build the agent image:**
-
-   ```bash
-   docker build -t agent:latest ./agent
-   ```
-
-4. **Start all services:**
-
-   ```bash
-   docker-compose up --build
-   ```
-
-5. **Initialize database:**
-
-   ```bash
-   docker-compose exec backend prisma db push
-   ```
-
-6. **Open the app:**
-   - Frontend: http://localhost:3000
-   - API: http://localhost:8000
-   - API Docs: http://localhost:8000/docs
-
-## Development
-
-### Backend
+## Local quickstart
 
 ```bash
-cd backend
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # or `venv\Scripts\activate` on Windows
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Generate Prisma client
-prisma generate
-
-# Run migrations
-prisma db push
-
-# Start development server
-uvicorn app.main:app --reload
+./scripts/dev.sh           # starts db (host 55432), backend, frontend; runs prisma db push
+docker compose logs -f     # view logs
+docker compose down        # stop
 ```
 
-### Frontend
+Backend: http://localhost:8000 (docs at /docs)  
+Frontend: http://localhost:3000  
+DB: localhost:55432 (postgres/postgres, db=sessions)
+
+## Environment (local)
+
+Create `.env` (copy from `.env.example` if present):
+
+- `ANTHROPIC_API_KEY` (required for agent runs)
+- `JWT_SECRET` (any string for dev)
+- `SERVICE_TOKEN` (shared between backend and agent, default in compose is `local-dev-token`)
+
+`dev.sh --backend` runs backend only (venv) and defaults `DATABASE_URL=postgresql://postgres:postgres@localhost:55432/sessions` if unset.
+
+## Useful commands
+
+- Rebuild images: `./scripts/dev.sh --build`
+- Clean volumes/containers: `./scripts/dev.sh --clean && docker compose down -v`
+- Push schema manually (host):  
+  `cd backend && DATABASE_URL=postgresql://postgres:postgres@localhost:55432/sessions python -m prisma db push`
+- Push schema in container:  
+  `docker compose exec backend python -m prisma db push`
+
+## Deploy (Pulumi/AWS)
 
 ```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start development server
-npm run dev
+./scripts/deploy.sh dev        # pulumi up for dev
+./scripts/deploy.sh prod --preview
 ```
 
-## API Endpoints
+Pulumi configs in `infra/Pulumi.*.yaml` hold secrets (Anthropic/JWT/db/serviceToken).
 
-### Authentication
+## Troubleshooting
 
-- `POST /auth/register` - Create account
-- `POST /auth/login` - Login
-- `GET /auth/me` - Get current user
-
-### Sessions
-
-- `GET /api/sessions` - List sessions
-- `POST /api/sessions` - Create session
-- `GET /api/sessions/{id}` - Get session
-- `DELETE /api/sessions/{id}` - Delete session
-
-### Messages
-
-- `GET /api/sessions/{id}/messages` - List messages
-- `POST /api/sessions/{id}/messages` - Send message
-- `GET /api/sessions/{id}/stream` - SSE stream
-
-## Environment Variables
-
-| Variable            | Description                  | Default            |
-| ------------------- | ---------------------------- | ------------------ |
-| `DATABASE_URL`      | PostgreSQL connection string | `postgresql://...` |
-| `JWT_SECRET`        | Secret for JWT signing       | Required           |
-| `ANTHROPIC_API_KEY` | Anthropic API key            | Required           |
-| `AGENT_IMAGE`       | Docker image for agent       | `agent:latest`     |
-| `VNC_BASE_PORT`     | Starting VNC port            | `5900`             |
-| `NOVNC_BASE_PORT`   | Starting noVNC port          | `6080`             |
-| `MAX_CONTAINERS`    | Max concurrent sessions      | `10`               |
-
-## Project Structure
-
-```
-computer-use-demo-backend/
-├── backend/              # FastAPI backend
-│   ├── app/
-│   │   ├── api/          # API routes
-│   │   ├── auth/         # Authentication
-│   │   ├── agent/        # Agent wrapper
-│   │   ├── models/       # Pydantic schemas
-│   │   └── services/     # Business logic
-│   └── prisma/           # Database schema
-├── agent/                # Agent container
-│   └── computer_use_demo/# Computer use tools
-├── frontend/             # React frontend
-│   └── src/
-│       ├── api/          # API client
-│       ├── components/   # React components
-│       └── hooks/        # React hooks
-├── infra/                # Pulumi AWS infrastructure
-│   ├── index.ts          # Main entry point + exports
-│   ├── config.ts         # Stack configuration
-│   ├── vpc.ts            # VPC, subnets, networking
-│   ├── database.ts       # RDS PostgreSQL
-│   ├── ecr.ts            # Container registries
-│   ├── ecs.ts            # ECS cluster, capacity provider, warm pool
-│   └── storage.ts        # S3 buckets
-├── scripts/
-│   └── deploy.sh         # Deployment script
-├── docker-compose.yml
-└── .env.example
-```
-
-## AWS Deployment (Pulumi)
-
-### Prerequisites
-
-- AWS CLI configured with credentials
-- Pulumi CLI installed (`brew install pulumi`)
-- Node.js 20+
-
-### Infrastructure Components
-
-- **VPC** - 2 AZ setup with public/private subnets
-- **RDS PostgreSQL** - Managed database (t3.micro for dev, t3.small for prod)
-- **ECR** - Container registries for backend, agent, frontend
-- **ECS Cluster** - Container orchestration with:
-  - **Fargate** for backend/frontend (stateless services)
-  - **EC2 Capacity Provider** for agents (warm pool for fast startup)
-- **Auto Scaling Group** - EC2 instances with warm pool for agent containers
-- **ALB** - Application Load Balancer for backend/frontend
-- **CloudWatch** - Logging and monitoring
-
-### Agent Warm Pool
-
-Agents run on EC2 instances with a warm pool for fast startup:
-
-- **Warm pool**: 2-5 EC2 instances kept in stopped state
-- **Startup time**: ~30 seconds (vs ~90 seconds for cold Fargate)
-- **Auto-termination**: Instances terminate after session ends
-- **Public IPs**: Agents get public IPs for browser VNC access
-
-### Configuration
-
-```bash
-# Stack configuration options
-pulumi config set instanceType c6i.large        # EC2 instance type for agents
-pulumi config set warmPoolMinSize 2             # Min warm instances
-pulumi config set warmPoolMaxSize 5             # Max prepared instances
-pulumi config set maxAgentContainers 10         # Max concurrent agents
-```
-
-### Deploy to AWS
-
-```bash
-cd infra
-
-# Install dependencies
-npm install
-
-# Initialize stack
-pulumi stack init computer-use-prod
-
-# Configure secrets (required)
-pulumi config set --secret anthropicApiKey "sk-ant-..."
-pulumi config set --secret jwtSecret "your-jwt-secret"
-pulumi config set --secret dbPassword "your-db-password"
-
-# Optional: customize infrastructure
-pulumi config set instanceType c6i.large
-
-# Deploy everything (builds images + provisions infrastructure)
-pulumi up
-```
-
-One command (`pulumi up`) builds Docker images, pushes to ECR, and deploys infrastructure.
-
-### Stack Outputs
-
-After deployment, get your URLs:
-
-```bash
-cd infra
-pulumi stack output apiUrl        # API endpoint
-pulumi stack output albDnsName    # Load balancer DNS
-pulumi stack output dbEndpoint    # Database endpoint
-```
-
-### Database Migration
-
-After first deployment, run:
-
-```bash
-# SSH to backend task or run locally with DATABASE_URL set
-prisma db push
-```
-
-## License
-
-MIT
+- 405 on `/auth/*` from frontend: ensure frontend build uses `VITE_API_URL`/`VITE_WS_URL` pointing at backend (local: http://localhost:8000 / ws://localhost:8000) and rebuild frontend.
+- Missing tables: run prisma db push (see commands above) or wipe volume `docker compose down -v` then `./scripts/dev.sh --build`.
+- Agent not healthy: check backend logs, ensure `ANTHROPIC_API_KEY` is set, and service token matches.
