@@ -1,0 +1,4 @@
+config:
+  aws:region: us-east-1
+  computer-use-infra:dbName: sessions_dev
+  computer-use-infra:dbUsername: postgres

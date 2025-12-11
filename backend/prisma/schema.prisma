@@ -1,0 +1,89 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider             = "prisma-client-py"
+  interface            = "asyncio"
+  recursive_type_depth = 5
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  maxSessions  Int       @default(3) @map("max_sessions")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  sessions     Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id            String        @id @default(uuid())
+  title         String?
+  status        SessionStatus @default(PENDING)
+  containerId   String?       @map("container_id")
+  containerHost String?       @map("container_host")  // Public IP for VNC access
+  containerPort Int?          @map("container_port")
+  vncPort       Int?          @map("vnc_port")
+  userId        String        @map("user_id")
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages      Message[]
+  timelineEvents TimelineEvent[]
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  lastActiveAt  DateTime      @default(now()) @map("last_active_at")
+  isKeepAlive   Boolean       @default(false) @map("is_keep_alive")
+  summary       String?       @map("summary")
+
+  @@map("sessions")
+}
+
+model Message {
+  id        String      @id @default(uuid())
+  sessionId String      @map("session_id")
+  session   Session     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role      MessageRole
+  content   Json
+  metadata  Json?
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  @@map("messages")
+}
+
+model Config {
+  key   String @id
+  value Json
+
+  @@map("config")
+}
+
+enum SessionStatus {
+  PENDING
+  STARTING
+  ACTIVE
+  CONCLUDED
+  COMPLETED
+  ERROR
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  TOOL_USE
+  TOOL_RESULT
+}
+
+model TimelineEvent {
+  id        String   @id @default(uuid())
+  sessionId String   @map("session_id")
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  type      String   // "screenshot", "action", "state"
+  timestamp DateTime @default(now())
+  data      Json     // Stores metadata, e.g., file path/S3 key
+  
+  @@map("timeline_events")
+}
