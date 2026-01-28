@@ -9,7 +9,7 @@
     "@pulumi/awsx": "^2.0.0",
     "@pulumi/docker": "^4.0.0",
     "@pulumi/docker-build": "^0.0.15",
-    "@pulumi/pulumi": "^3.0.0",
+    "@pulumi/pulumi": "^3.217.1",
     "typescript": "^5.9.3"
   }
 }
